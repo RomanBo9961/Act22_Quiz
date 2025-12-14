@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1, h2 { color: #2d3436; margin-bottom: 16px; }
+        p { color: #636e72; margin-bottom: 20px; }
+        .btn { background: #0984e3; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 16px; width: 100%; margin-top: 10px; transition: 0.3s; }
+        .btn:hover { background: #0770c4; }
+        .btn-option { background: #dfe6e9; color: #2d3436; text-align: left; margin-bottom: 8px; }
+        .btn-option:hover { background: #b2bec3; }
+        .btn-option.correct { background: #00b894; color: white; }
+        .btn-option.wrong { background: #d63031; color: white; }
+        .score { font-size: 24px; font-weight: bold; color: #0984e3; }
+        .timer { position: fixed; top: 20px; right: 20px; background: #fd79a8; color: white; padding: 8px 16px; border-radius: 20px; font-weight: bold; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="startScreen" class="card">
+            <h1>Quiz de Conocimiento</h1>
+            <p>Responda 5 preguntas de opción múltiple. Tiene 1 minuto por pregunta. ¡Empezemos!</p>
+            <button id="startBtn" class="btn">Comenzar Quiz</button>
+        </div>
+
+        <div id="quizScreen" class="card hidden">
+            <div id="timer" class="timer">60s</div>
+            <h2 id="question">Pregunta aquí</h2>
+            <div id="options"></div>
+            <p id="feedback" style="margin-top: 16px;"></p>
+        </div>
+
+        <div id="resultScreen" class="card hidden">
+            <h1> Resultados</h1>
+            <p>Su puntuación final:</p>
+            <div class="score" id="finalScore">0/5</div>
+            <div id="resultsList" style="margin: 20px 0;"></div>
+            <button id="restartBtn" class="btn">Reiniciar Quiz</button>
+        </div>
+    </div>
+
+    <script>
+        const quiz = [
+            {
+                question: "¿Cuál es la capital de Francia?",
+                options: ["Berlín", "Madrid", "París", "Roma"],
+                answer: 2
+            },
+            {
+                question: "¿Cuántos aristas tiene un triángulo?",
+                options: ["2", "3", "4", "5"],
+                answer: 1
+            },
+            {
+                question: "¿Qué planeta es conocido como el planeta rojo?",
+                options: ["Venus", "Marte", "Júpiter", "Saturno"],
+                answer: 1
+            },
+            {
+                question: "¿Cuál es el elemento químico con símbolo O?",
+                options: ["Oro", "Oxígeno", "Osmio", "Oganesón"],
+                answer: 1
+            },
+            {
+                question: "¿En qué año llegó el hombre a la Luna?",
+                options: ["1965", "1969", "1972", "1975"],
+                answer: 1
+            }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+        let timeLeft = 60;
+        let timer;
+        const results = [];
+
+        const startScreen = document.getElementById('startScreen');
+        const quizScreen = document.getElementById('quizScreen');
+        const resultScreen = document.getElementById('resultScreen');
+        const questionEl = document.getElementById('question');
+        const optionsEl = document.getElementById('options');
+        const feedbackEl = document.getElementById('feedback');
+        const timerEl = document.getElementById('timer');
+        const finalScoreEl = document.getElementById('finalScore');
+        const resultsListEl = document.getElementById('resultsList');
+
+        document.getElementById('startBtn').onclick = startQuiz;
+        document.getElementById('restartBtn').onclick = startQuiz;
+
+        function startQuiz() {
+            currentQuestion = 0;
+            score = 0;
+            results.length = 0;
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            clearInterval(timer);
+            timeLeft = 60;
+            timerEl.textContent = `${timeLeft}s`;
+            
+            const q = quiz[currentQuestion];
+            questionEl.textContent = q.question;
+            optionsEl.innerHTML = '';
+            feedbackEl.textContent = '';
+
+            q.options.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-option';
+                btn.textContent = option;
+                btn.onclick = () => checkAnswer(index);
+                optionsEl.appendChild(btn);
+            });
+
+            timer = setInterval(() => {
+                timeLeft--;
+                timerEl.textContent = `${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    results.push({q: q.question, correct: false, skipped: true});
+                    nextQuestion();
+                }
+            }, 1000);
+        }
+
+        function checkAnswer(selected) {
+            clearInterval(timer);
+            const q = quiz[currentQuestion];
+            const isCorrect = selected === q.answer;
+            
+            if (isCorrect) {
+                score++;
+                feedbackEl.textContent = "✅ ¡Correcto!";
+                feedbackEl.style.color = "#00b894";
+            } else {
+                feedbackEl.textContent = `❌ Incorrecto. La respuesta correcta es: ${q.options[q.answer]}`;
+                feedbackEl.style.color = "#d63031";
+            }
+
+            Array.from(optionsEl.children).forEach((btn, index) => {
+                if (index === q.answer) btn.classList.add('correct');
+                if (index === selected && !isCorrect) btn.classList.add('wrong');
+                btn.disabled = true;
+            });
+
+            results.push({
+                q: q.question,
+                correct: isCorrect,
+                selected: q.options[selected],
+                correctAns: q.options[q.answer]
+            });
+
+            setTimeout(nextQuestion, 2000);
+        }
+
+        function nextQuestion() {
+            currentQuestion++;
+            if (currentQuestion < quiz.length) {
+                showQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            finalScoreEl.textContent = `${score}/${quiz.length}`;
+            
+            resultsListEl.innerHTML = '';
+            results.forEach((r, i) => {
+                const div = document.createElement('div');
+                div.style.padding = '12px';
+                div.style.margin = '8px 0';
+                div.style.background = r.correct ? '#e8f6f3' : '#ffeaa7';
+                div.style.borderRadius = '6px';
+                div.innerHTML = `<strong>Pregunta ${i+1}:</strong> ${r.q}<br>
+                ${r.skipped ? 'El tiempo se a agotado' : r.correct ? '✅ Correcto' : `❌ Su respuesta: ${r.selected}<br>✅ Correcta: ${r.correctAns}`}`;
+                resultsListEl.appendChild(div);
+            });
+        }
+    </script>
+</body>
+</html>
